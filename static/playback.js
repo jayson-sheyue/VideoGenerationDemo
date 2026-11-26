@@ -187,7 +187,11 @@ class WorkPlayback {
         this.active.kind !== "smooth" &&
         this.player.readyState >= 2
       )
-        this.message("previewPreparing");
+        this.message(
+          info.state === "unavailable"
+            ? "previewUnavailable"
+            : "previewPreparing",
+        );
       if (
         !info.ready &&
         ["preparing", "queued"].includes(info.state) &&

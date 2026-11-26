@@ -20,6 +20,11 @@ const COPY = {
     "流畅预览已就绪，下载保留原画。",
   ],
   originalReady: ["Original video ready", "元の動画の準備完了", "原画已就绪"],
+  previewUnavailable: [
+    "Smooth preview is temporarily unavailable. The original can still play.",
+    "軽量プレビューは一時的に利用できません。元の動画は再生できます。",
+    "流畅预览暂不可用，目前可播放原片。",
+  ],
   previewPreparing: [
     "Preparing a smaller preview in the background. Playing the original for now.",
     "軽量プレビューを準備中です。現在は元の動画を読み込んでいます。",
