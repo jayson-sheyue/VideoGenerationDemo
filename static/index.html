@@ -8,7 +8,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23276b53'/%3E%3Ccircle cx='15' cy='17' r='7' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M24 4l1.3 3.2L28.5 8.5l-3.2 1.3L24 13l-1.3-3.2L19.5 8.5l3.2-1.3z' fill='%23fff'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/static/style.css?v=47" />
+    <link rel="stylesheet" href="/static/style.css?v=50" />
   </head>
   <body>
     <header class="topbar">
@@ -180,16 +180,51 @@
                 </select></label
               >
             </div>
-            <fieldset id="audioOptions" class="audio-options" aria-describedby="audioHelp">
+            <fieldset
+              id="audioOptions"
+              class="audio-options"
+              aria-describedby="audioHelp"
+            >
               <legend data-i18n="audioOptions">Sound & captions</legend>
               <div class="audio-checks">
-                <label class="check"><input id="audioSpeech" type="checkbox" checked /><span data-i18n="audioSpeech">Human voice</span></label>
-                <label class="check"><input id="audioMusic" type="checkbox" checked /><span data-i18n="audioMusic">Background music</span></label>
-                <label class="check"><input id="audioEffects" type="checkbox" checked /><span data-i18n="audioEffects">Ambient sound / effects</span></label>
-                <label class="check"><input id="captions" type="checkbox" /><span data-i18n="captions">Captions</span></label>
+                <label class="check"
+                  ><input id="audioSpeech" type="checkbox" checked /><span
+                    data-i18n="audioSpeech"
+                    >Human voice</span
+                  ></label
+                >
+                <label class="check"
+                  ><input id="audioMusic" type="checkbox" checked /><span
+                    data-i18n="audioMusic"
+                    >Background music</span
+                  ></label
+                >
+                <label class="check"
+                  ><input id="audioEffects" type="checkbox" checked /><span
+                    data-i18n="audioEffects"
+                    >Ambient sound / effects</span
+                  ></label
+                >
+                <label class="check"
+                  ><input id="captions" type="checkbox" /><span
+                    data-i18n="captions"
+                    >Captions</span
+                  ></label
+                >
               </div>
-              <p id="audioHelp" data-i18n="audioHelp" class="subtle">What your prompt says about sound always comes first. For anything it leaves open, checked items are created to suit the scene and unchecked items are left out.</p>
-              <p id="audioExtendHelp" data-i18n="audioExtendHelp" class="subtle" hidden>Applies to the appended segment only.</p>
+              <p id="audioHelp" data-i18n="audioHelp" class="subtle">
+                What your prompt says about sound always comes first. For
+                anything it leaves open, checked items are created to suit the
+                scene and unchecked items are left out.
+              </p>
+              <p
+                id="audioExtendHelp"
+                data-i18n="audioExtendHelp"
+                class="subtle"
+                hidden
+              >
+                Applies to the appended segment only.
+              </p>
             </fieldset>
             <details id="advanced" class="advanced">
               <summary data-i18n="advanced">Model & advanced options</summary>
@@ -412,13 +447,7 @@
         </button>
       </div>
       <div id="stage" class="stage">
-        <video
-          id="player"
-          controls
-          playsinline
-          preload="metadata"
-          hidden
-        ></video>
+        <video id="player" controls playsinline preload="auto" hidden></video>
         <div id="stageEmpty" class="stage-empty">
           <div class="frame-mark" aria-hidden="true">✦</div>
           <h3 data-i18n="noPreview">A little direction. A new possibility.</h3>
@@ -428,6 +457,20 @@
           </p>
         </div>
         <div id="stageState" class="stage-state" hidden></div>
+      </div>
+      <div class="playback-tools">
+        <label
+          ><span data-i18n="playbackQuality">Playback quality</span>
+          <select id="playbackQuality">
+            <option value="smooth" data-i18n="smoothQuality">
+              Smooth preview · up to 720p
+            </option>
+            <option value="original" data-i18n="originalQuality">
+              Original quality
+            </option>
+          </select>
+        </label>
+        <p id="playbackStatus" class="subtle" role="status" hidden></p>
       </div>
       <p id="playbackError" class="form-error" hidden>
         <span data-i18n="playbackError"
@@ -582,7 +625,8 @@
       </form>
     </dialog>
     <div id="toast" class="toast" role="status" hidden></div>
-    <script src="/static/i18n.js?v=47"></script>
-    <script src="/static/app.js?v=47"></script>
+    <script src="/static/i18n.js?v=50"></script>
+    <script src="/static/playback.js?v=50"></script>
+    <script src="/static/app.js?v=50"></script>
   </body>
 </html>

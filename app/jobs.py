@@ -118,6 +118,7 @@ class Job:
             "interaction_id": self.interaction_id,
             "video_url": video_url,
             "video_uri": self.video_uri,
+            "playback_ready": bool(self.meta.get("playback_ready")),
             "thoughts": self.thoughts,
             "error": self.error,
             "meta": self.meta,
@@ -448,6 +449,8 @@ async def _finalize_interaction(job, created):
         # A transient signing failure must not turn a generated work into a failure.
         job.duration_sec = await asyncio.to_thread(probe_video_duration, video_uri)
         job.touch(JobStatus.completed, _done_message(job))
+        from app.playback import playback_assets
+        playback_assets.status(job)
         return
 
     job.touch(JobStatus.saving, "Saving video locally…")

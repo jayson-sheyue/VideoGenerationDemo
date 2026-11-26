@@ -17,6 +17,16 @@ Preferences are saved per draft and in task history, exports, and **Use these se
 Official reference: [Audio prompting](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/video-gen-prompt-guide).
 
 
+### Fast playback
+
+The viewer defaults to a **smooth preview up to 720p**, with an **Original quality** switch. Video, audio and burned-in captions are retained in the preview; download, edit, extend and upscale continue to use the original. Preview files are H.264/AAC MP4 with front-loaded metadata, plus a small JPEG cover. Preparation uses FFmpeg, never another paid generation request.
+
+New completed GCS videos prepare previews in the background. Older works prepare one when opened; the original can play while preparation runs. The first preparation can take time. Completed previews persist under `OUTPUT_GCS_URI/playback/v1/` so redeploys reuse them. One producer and at most three queued works limit resource use; automatic preparation accepts sources up to 128 MiB and known durations up to 120s, with a bounded 180s encode. Failures keep original playback available.
+
+The selected video loads immediately, independently of task detail retrieval. Gallery covers use images instead of parallel video downloads. A workspace-authorized streaming endpoint forwards byte ranges, enabling seeking and private browser caching. Three recent player elements are retained per page, while slow superseded transfers are canceled. A failed streaming route falls back once to the existing signed GCS route; slow connections show a retry prompt. Playback quality and preparation status are visible. This reduces transfer cost; cold starts and the viewer's network still affect first-frame latency.
+
+Checks: `python3 -m unittest discover -s tests -q`. The isolated browser regression uses a synthetic playable MP4: `PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs VIDEO_FIXTURE=/tmp/clip.mp4 node tests/playback_browser.mjs` with a local app on port 8087. It covers early media loading, A→B→A reuse, quality switching, delayed responses, fallback/retry, gallery covers and zero generation calls.
+
 ## What it can do
 
 | UI mode | API `task` | Role |

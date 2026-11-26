@@ -55,6 +55,7 @@ from app.prompt_utils import (
 )
 
 from app.workspace import workspace_id, owner_for, TOKEN_PATTERN, ConflictError, default_store
+from app.playback import playback_assets, stream_object, MEDIA_CACHE
 
 
 @asynccontextmanager
@@ -102,7 +103,8 @@ async def workspace_context(request: Request, call_next):
     try:
         response = await call_next(request)
         if request.url.path.startswith("/api/"):
-            response.headers["Cache-Control"] = "private, no-store"
+            if "Cache-Control" not in response.headers:
+                response.headers["Cache-Control"] = "private, no-store"
         else:
             # The page and its scripts are revalidated on every load (a cheap 304),
             # so a new deployment is what the next refresh shows.
@@ -918,12 +920,76 @@ async def get_job_suggestions(job_id: str) -> dict:
     return {"suggestions": suggestions, "cached": False, "allow_edit": allow_edit}
 
 
+@app.get("/api/jobs/{job_id}/playback")
+async def playback_info(job_id: str):
+    job = await job_store.get(job_id)
+    if not job or job.status != JobStatus.completed:
+        raise HTTPException(404, "Video not ready")
+    state = playback_assets.status(job)
+    if state.get("ready") and not job.meta.get("playback_ready"):
+        job.meta["playback_ready"] = True
+        await job_store.save(job)
+    key = playback_assets.key(job)
+    scope = workspace_id.get()[:12]
+    base = f"/api/jobs/{job.id}"
+    return {"state": state.get("state", "queued"), "ready": bool(state.get("ready")),
+            "preview_bytes": state.get("bytes"), "key": key,
+            "smooth_url": f"{base}/stream?quality=smooth&w={scope}&v={key}",
+            "original_url": f"{base}/stream?quality=original&w={scope}&v={key}",
+            "direct_url": f"{base}/video",
+            "poster_url": f"{base}/poster?w={scope}&v={key}" if state.get("ready") else None}
+
+
+@app.get("/api/jobs/{job_id}/stream", response_model=None)
+async def stream_job_video(job_id: str, request: Request, quality: str = Query("original", pattern="^(original|smooth)$")):
+    job = await job_store.get(job_id)
+    if not job or job.status != JobStatus.completed:
+        raise HTTPException(404, "Video not ready")
+    headers = {"Cache-Control": MEDIA_CACHE, "Vary": "Cookie"}
+    if quality == "smooth" and (playback_assets.ready(job) or job.meta.get("playback_ready")):
+        path, uri = playback_assets.artifact(job, "preview.mp4")
+        if path:
+            return FileResponse(path, media_type="video/mp4", headers=headers)
+        if uri:
+            return await asyncio.to_thread(stream_object, uri, request.headers.get("range"))
+    if job.video_path and Path(job.video_path).is_file():
+        return FileResponse(job.video_path, media_type="video/mp4", headers=headers)
+    if job.video_uri and job.video_uri.startswith("gs://"):
+        return await asyncio.to_thread(stream_object, job.video_uri, request.headers.get("range"))
+    return await get_job_video(job_id)
+
+
+@app.get("/api/jobs/{job_id}/poster", response_model=None)
+async def job_poster(job_id: str):
+    job = await job_store.get(job_id)
+    if not job or job.status != JobStatus.completed:
+        raise HTTPException(404, "Video not ready")
+    path, uri = playback_assets.artifact(job, "poster.jpg")
+    headers = {"Cache-Control": MEDIA_CACHE, "Vary": "Cookie"}
+    if path:
+        return FileResponse(path, media_type="image/jpeg", headers=headers)
+    if uri and job.meta.get("playback_ready"):
+        return await asyncio.to_thread(stream_object, uri, mime="image/jpeg")
+    raise HTTPException(404, "Poster is not prepared yet")
+
+
 @app.get("/api/jobs/{job_id}/video", response_model=None)
-async def get_job_video(job_id: str):
+async def get_job_video(job_id: str, quality: str = Query("original", pattern="^(original|smooth)$")):
     """Serve local file, or 302 redirect to a short-lived GCS signed URL."""
     job = await job_store.get(job_id)
     if not job or job.status != JobStatus.completed:
         raise HTTPException(404, "Video not ready")
+
+    if quality == "smooth" and (playback_assets.ready(job) or job.meta.get("playback_ready")):
+        path, uri = playback_assets.artifact(job, "preview.mp4")
+        if path:
+            return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": MEDIA_CACHE, "Vary": "Cookie"})
+        if uri:
+            try:
+                signed = await asyncio.to_thread(sign_gcs_read_url, uri)
+                return RedirectResponse(signed, status_code=302)
+            except Exception as exc:
+                raise HTTPException(502, "Preview connection is temporarily unavailable; try original quality") from exc
 
     if job.video_path:
         path = Path(job.video_path)

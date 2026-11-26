@@ -1,5 +1,45 @@
 /* UI language is independent from prompts and media content. English is default. */
 const COPY = {
+  playbackQuality: ["Playback", "再生画質", "播放画质"],
+  smoothQuality: [
+    "Smooth preview · up to 720p",
+    "軽量プレビュー · 最大720p",
+    "流畅预览 · 最高720p",
+  ],
+  originalQuality: ["Original quality", "オリジナル画質", "原画"],
+  videoLoading: ["Loading video…", "動画を読み込み中…", "正在缓冲视频…"],
+  videoBuffering: ["Buffering…", "バッファリング中…", "正在缓冲…"],
+  videoSlow: [
+    "The connection is slow. Retry playback or switch quality; your original is preserved.",
+    "接続に時間がかかっています。再試行するか画質を変更してください。原本は保存されています。",
+    "连接较慢，可重试或切换画质；原片已保存。",
+  ],
+  smoothReady: [
+    "Smooth preview ready. Download keeps the original quality.",
+    "軽量プレビューの準備完了。ダウンロードは元の画質です。",
+    "流畅预览已就绪，下载保留原画。",
+  ],
+  originalReady: ["Original video ready", "元の動画の準備完了", "原画已就绪"],
+  previewPreparing: [
+    "Preparing a smaller preview in the background. Playing the original for now.",
+    "軽量プレビューを準備中です。現在は元の動画を読み込んでいます。",
+    "正在后台准备流畅预览，目前先加载原片。",
+  ],
+  smoothNext: [
+    "Smooth preview is ready for your next playback; current playback continues.",
+    "軽量プレビューの準備完了。現在の再生を継続します。",
+    "流畅预览已准备好，可切换画质使用；当前播放继续。",
+  ],
+  tapToPlay: [
+    "Video ready — press Play",
+    "再生ボタンを押してください",
+    "请点击播放器开始播放",
+  ],
+  videoAlternate: [
+    "Trying the alternate video connection…",
+    "別の接続経路を試しています…",
+    "正在尝试备用播放连接…",
+  ],
   audioOptions: ["Sound & captions", "音声・字幕", "声音与字幕"],
   audioSpeech: ["Human voice", "人の声", "人声／对白"],
   audioMusic: ["Background music", "BGM", "背景音乐（BGM）"],
@@ -12,7 +52,11 @@ const COPY = {
     "音についてプロンプトに書かれた内容が常に優先されます。書かれていない部分は、オンの項目を場面に合わせて生成し、オフの項目は省きます。これらの選択はプロンプトの指示としてモデルに伝えられます。",
     "提示词里对声音的明确要求始终优先。提示词没有提到的部分，勾选项会按场景风格自动生成，未勾选项不生成。这些选择会作为提示词指引传给模型。",
   ],
-  audioExtendHelp: ["Applies to the appended segment only; existing source audio is unchanged.", "追加部分のみに適用します。元の部分の音声は変更しません。", "仅作用于续写的新片段，不修改原有片段的声音。"],
+  audioExtendHelp: [
+    "Applies to the appended segment only; existing source audio is unchanged.",
+    "追加部分のみに適用します。元の部分の音声は変更しません。",
+    "仅作用于续写的新片段，不修改原有片段的声音。",
+  ],
   studio: ["Studio", "スタジオ", "创作台"],
   library: ["Portfolio", "作品集", "作品集"],
   tasks: ["Tasks", "タスク", "任务历史"],
@@ -147,8 +191,16 @@ const COPY = {
   limitGenerate: ["Generated length", "生成の長さ", "生成时长"],
   limitFrames: ["First + last length", "最初と最後の長さ", "首尾帧时长"],
   limitEdit: ["Edit · source length", "編集 · 元動画の長さ", "编辑 · 源片时长"],
-  limitExtendAdd: ["Extend · added length", "延長 · 追加する長さ", "续写 · 单次追加"],
-  limitUpscale: ["Upscale · source length", "高解像度化 · 元動画の長さ", "放大 · 源片时长"],
+  limitExtendAdd: [
+    "Extend · added length",
+    "延長 · 追加する長さ",
+    "续写 · 单次追加",
+  ],
+  limitUpscale: [
+    "Upscale · source length",
+    "高解像度化 · 元動画の長さ",
+    "放大 · 源片时长",
+  ],
   limitRefImages: ["Reference images", "参照画像", "参考图片"],
   limitRefClips: ["Reference clips", "参照動画", "参考视频"],
   limitEditImages: [

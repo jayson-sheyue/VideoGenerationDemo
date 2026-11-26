@@ -42,7 +42,7 @@ try {
   await page.locator("#language").selectOption("zh");
   await page.keyboard.press("Escape");
   assert.deepEqual(await flags(), [false, true, false, true]);
-  assert.match(await page.locator("#audioHelp").textContent(), /原始提示词/);
+  assert.match(await page.locator("#audioHelp").textContent(), /明确要求.*优先/);
   for (let i = 0; i < 8; i++) {
     await cap(i).click();
     // Capabilities: text, image, frames, references, continue, edit, extend, upscale.

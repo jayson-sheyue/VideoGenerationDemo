@@ -17,6 +17,16 @@
 官方依据：[音频提示指南](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/video/video-gen-prompt-guide)。
 
 
+### 快速播放
+
+网页默认使用 **最高 720p 的流畅预览**，可切换「原画」。预览保留视频内容、声音和烧录字幕；下载、编辑、续写和放大继续使用原片。预览采用 H.264/AAC MP4，并将索引前置，另生成小体积 JPEG 封面；处理使用 FFmpeg，不会再次调用付费生成 API。
+
+新完成的 GCS 视频会在后台准备预览，历史作品首次打开时准备；准备期间仍可先加载原片。首次准备需要时间，成功后保存到 `OUTPUT_GCS_URI/playback/v1/`，重新部署也可复用。处理并发为 1，最多排入 3 项；自动处理限源文件 128 MiB、已知时长 120 秒以内，编码超时 180 秒。预览准备失败不影响原片和任务完成状态。
+
+选中作品立即加载视频，不再等待完整任务详情；作品集用静态图片代替同时读取多条视频。流式接口在工作区鉴权后转发字节范围请求，支持拖动定位及浏览器私有缓存。页面保留最近 3 个播放器，取消已被新选择取代的慢加载。流式连接失败会有界切换到原签名直连，慢连接会显示重试提示。界面明确显示播放画质与准备状态；冷启动及观看者网络仍会影响首帧时间。
+
+回归命令：`python3 -m unittest discover -s tests -q`。本地服务使用 8087 端口时，`PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs VIDEO_FIXTURE=/tmp/clip.mp4 node tests/playback_browser.mjs` 使用隔离的可播放测试素材，覆盖提前加载、A→B→A 复用、画质切换、晚返回、备用连接与重试、作品集封面及不重复生成。
+
 ## 能做什么
 
 | 界面模式 | 实际 API `task` | 作用 |

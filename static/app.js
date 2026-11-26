@@ -110,6 +110,15 @@ let lastAttempt = null,
   collectionSignature = "";
 const preview = $("preview");
 $("previewHost").append(preview);
+const workPlayback = new WorkPlayback({
+  scope: () => workspace?.workspace || "local",
+  translate: t,
+  status: $("playbackStatus"),
+  error: $("playbackError"),
+  quality: $("playbackQuality"),
+  player: $("player"),
+});
+let selectionAutoplay = false;
 function node(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -606,6 +615,7 @@ function showView(next) {
   history.replaceState(null, "", next === "reference" ? "/docs" : "/#" + next);
 }
 function stopPlayback() {
+  workPlayback.pause();
   document.querySelectorAll("video").forEach((v) => v.pause());
 }
 function showInspector() {
@@ -696,15 +706,17 @@ function renderLibrary() {
   }
   for (const job of rows.slice(0, showLimit)) {
     const card = node("article", "work-card");
-    const open = button("", () => selectJob(job.id, true), "card-open");
+    const open = button("", () => selectJob(job.id, true, true), "card-open");
     const media = node("div", "card-media");
-    const v = node("video");
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "none";
-    v.dataset.src = job.video_url + "#t=0.1";
-    v.setAttribute("aria-hidden", "true");
-    media.append(v, node("span", "play-mark", "▶"));
+    if (job.playback_ready) {
+      const image = node("img");
+      image.loading = "lazy";
+      image.alt = "";
+      image.src = `/api/jobs/${job.id}/poster?w=${workspace.workspace}`;
+      image.addEventListener("error", () => image.remove(), { once: true });
+      media.append(image);
+    } else media.append(node("span", "frame-mark", "✦"));
+    media.append(node("span", "play-mark", "▶"));
     const copy = node("div", "card-copy");
     copy.append(
       node("h3", "", titleOf(job)),
@@ -731,25 +743,9 @@ function renderLibrary() {
     );
     card.append(favorite);
     root.append(card);
-    thumbObserver.observe(v);
   }
   $("moreWorks").hidden = rows.length <= showLimit;
 }
-const thumbObserver = new IntersectionObserver(
-  (entries) => {
-    for (const e of entries)
-      if (e.isIntersecting) {
-        const video = e.target;
-        if (video.dataset.src) {
-          video.src = video.dataset.src;
-          video.preload = "metadata";
-          delete video.dataset.src;
-        }
-        thumbObserver.unobserve(video);
-      }
-  },
-  { rootMargin: "100px" },
-);
 function renderTasks() {
   const root = $("taskList"),
     search = $("taskSearch").value.toLowerCase(),
@@ -825,12 +821,7 @@ function renderRecent() {
   if (!root.children.length) root.append(node("p", "subtle", t("noTasksHelp")));
 }
 function clearStage() {
-  const v = $("player");
-  v.pause();
-  v.removeAttribute("src");
-  v.load();
-  v.hidden = true;
-  $("playbackError").hidden = true;
+  workPlayback.clear();
 }
 function rememberSelection() {
   if (!workspace) return;
@@ -839,7 +830,8 @@ function rememberSelection() {
       localStorage.setItem("omni-selected-" + workspace.workspace, selectedId);
   } catch {}
 }
-async function selectJob(id, modal = false) {
+async function selectJob(id, modal = false, autoplay = false) {
+  selectionAutoplay = autoplay;
   const epoch = ++selectionEpoch;
   selectedId = id;
   rememberSelection();
@@ -855,6 +847,9 @@ async function selectJob(id, modal = false) {
     ? titleOf(jobs.get(id))
     : t("loading");
   if (modal) showInspector();
+  // Start the stable media endpoint immediately; detailed metadata is independent.
+  const known = jobs.get(id);
+  if (known?.status === "completed" && known.video_url) renderPreview(known);
   try {
     const job = await api("/api/jobs/" + id);
     if (epoch !== selectionEpoch) return;
@@ -863,7 +858,8 @@ async function selectJob(id, modal = false) {
     renderPreview(job);
   } catch (e) {
     if (epoch === selectionEpoch) {
-      $("stageState").textContent = e.message;
+      if (selectedJob?.status !== "completed")
+        $("stageState").textContent = e.message;
       toast(t("inspectError"));
     }
   }
@@ -890,12 +886,8 @@ function renderPreview(job) {
       ),
     );
   } else {
-    v.hidden = false;
-    if (v.getAttribute("src") !== job.video_url) {
-      v.pause();
-      v.src = job.video_url;
-      v.load();
-    }
+    workPlayback.select(job, selectionAutoplay);
+    selectionAutoplay = false;
   }
   $("workStatus").textContent = t(job.status);
   $("workStatus").className = "status-pill " + job.status;
@@ -971,9 +963,15 @@ function settingsOf(job) {
   if (["generate", "extend"].includes(mode)) {
     const audio = r.audio_preferences || job.meta?.audio_preferences;
     if (audio) {
-      for (const [key, label] of [["speech", "audioSpeech"], ["music", "audioMusic"], ["effects", "audioEffects"]])
+      for (const [key, label] of [
+        ["speech", "audioSpeech"],
+        ["music", "audioMusic"],
+        ["effects", "audioEffects"],
+      ])
         parts.push(`${t(label)}: ${t(audio[key] ? "audioOn" : "audioOff")}`);
-      parts.push(`${t("captions")}: ${t(r.no_subtitles === false ? "audioOn" : "audioOff")}`);
+      parts.push(
+        `${t("captions")}: ${t(r.no_subtitles === false ? "audioOn" : "audioOff")}`,
+      );
     }
   }
   if (r.seed != null) parts.push("seed " + r.seed);
@@ -1260,7 +1258,11 @@ function updateLibrary(job, changes) {
   return save;
 }
 async function saveLibrary(job, changes) {
-  const known = [jobs.get(job.id), selectedJob?.id === job.id && selectedJob, job]
+  const known = [
+    jobs.get(job.id),
+    selectedJob?.id === job.id && selectedJob,
+    job,
+  ]
     .filter(Boolean)
     .map((j) => j.library?.version || 0);
   const updated = await api(
@@ -1472,7 +1474,11 @@ async function submit() {
       stateful: p.supports_multiturn && d.stateful,
       enhance_prompt: ["generate", "extend"].includes(c.mode) && d.enhance,
       audio_preferences: ["generate", "extend"].includes(c.mode)
-        ? { speech: d.audioSpeech, music: d.audioMusic, effects: d.audioEffects }
+        ? {
+            speech: d.audioSpeech,
+            music: d.audioMusic,
+            effects: d.audioEffects,
+          }
         : null,
       no_subtitles: !d.captions,
       reference_images: [],
@@ -1558,9 +1564,7 @@ async function sendAttempt(attempt) {
 async function settlePending() {
   if (!lastAttempt) return;
   try {
-    const job = await api(
-      "/api/submissions/" + lastAttempt.body.request_id,
-    );
+    const job = await api("/api/submissions/" + lastAttempt.body.request_id);
     lastAttempt = null;
     localStorage.removeItem("omni-pending-" + workspace.workspace);
     jobs.set(job.id, { ...jobs.get(job.id), ...job });
@@ -1639,7 +1643,10 @@ function renderLimits() {
     ["limitFrames", (p) => `${p.generate_min}–${p.frames_max} s`],
     ["limitEdit", (p) => "≤ " + sec(p.edit_max)],
     ["limitExtendAdd", (p) => `${p.extend_min}–${p.extend_max} s`],
-    ["limitUpscale", (p) => (p.upscale_max == null ? "—" : "≤ " + sec(p.upscale_max))],
+    [
+      "limitUpscale",
+      (p) => (p.upscale_max == null ? "—" : "≤ " + sec(p.upscale_max)),
+    ],
     ["limitRefImages", (p) => `≤ ${p.reference_images_max}`],
     ["limitRefClips", (p) => `≤ ${p.reference_videos_max}`],
     [
@@ -1698,7 +1705,11 @@ $("settingsButton").addEventListener("click", () => {
   renderWorkspace();
   $("settingsDialog").showModal();
 });
-$("closeInspector").addEventListener("click", () => $("inspector").close());
+$("closeInspector").addEventListener("click", () => {
+  stopPlayback();
+  $("inspector").close();
+});
+$("inspector").addEventListener("cancel", stopPlayback);
 $("closeManage").addEventListener("click", () => $("manageDialog").close());
 $("manageWork").addEventListener("click", openManage);
 $("manageForm").addEventListener("submit", (e) => {
@@ -1721,21 +1732,10 @@ $("favorite").addEventListener("click", () => {
       favorite: !selectedJob.library?.favorite,
     }).catch((e) => toast(e.message));
 });
-$("player").addEventListener("error", () => {
-  $("playbackError").hidden = !$("player").getAttribute("src");
-});
-$("retryPlayback").addEventListener("click", () => {
-  if (selectedJob?.video_url) {
-    $("player").src = selectedJob.video_url + "?reload=" + Date.now();
-    $("player").load();
-    $("playbackError").hidden = true;
-  }
-});
-$("player").addEventListener("play", () => {
-  document.querySelectorAll("video").forEach((v) => {
-    if (v !== $("player")) v.pause();
-  });
-});
+$("retryPlayback").addEventListener("click", () => workPlayback.retry());
+$("playbackQuality").addEventListener("change", () =>
+  workPlayback.changeQuality(),
+);
 $("allTasks").addEventListener("click", () => showView("tasks"));
 $("refreshTasks").addEventListener("click", async () => {
   await refreshJobs();
