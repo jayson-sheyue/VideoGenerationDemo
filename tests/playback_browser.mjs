@@ -56,8 +56,8 @@ await page.route("**/api/jobs**", async (route) => {
       json: {
         ready,
         state: ready ? "ready" : "preparing",
-        smooth_url: `/api/jobs/${id}/stream?quality=smooth`,
-        original_url: `/api/jobs/${id}/stream?quality=original`,
+        smooth_url: `/api/jobs/${id}/video?quality=smooth`,
+        original_url: `/api/jobs/${id}/video?quality=original`,
         direct_url: `/api/jobs/${id}/video`,
       },
     });
@@ -69,8 +69,8 @@ await page.route("**/api/jobs**", async (route) => {
     quality: url.searchParams.get("quality"),
     detailsDone,
   });
-  if (failDirect && op === "video") return route.fulfill({ status: 502 });
-  if (corrupt && op === "stream") return route.fulfill({ status: 502 });
+  if (failDirect && op === "stream") return route.fulfill({ status: 502 });
+  if (corrupt && op === "video") return route.fulfill({ status: 502 });
   if (slow) await new Promise((resolve) => setTimeout(resolve, 1000));
   const range = route.request().headers().range;
   let start = 0,
@@ -159,7 +159,7 @@ try {
   await page.waitForFunction(
     () =>
       document.getElementById("player").readyState >= 2 &&
-      document.getElementById("player").src.includes("/gamma/video"),
+      document.getElementById("player").src.includes("/gamma/stream"),
   );
   // Both routes failing presents a visible retry instead of a permanent spinner.
   failDirect = true;
@@ -171,7 +171,7 @@ try {
   failDirect = false;
   await page.locator("#retryPlayback").click();
   await page.waitForFunction(() =>
-    document.getElementById("player").src.includes("/gamma/stream"),
+    document.getElementById("player").src.includes("/gamma/video"),
   );
   await page.getByRole("button", { name: "Portfolio", exact: true }).click();
   assert.equal(

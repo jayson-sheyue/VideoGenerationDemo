@@ -91,6 +91,7 @@ class PlaybackAssets:
         self.lock = threading.RLock()
         self.states = {}
         self.futures = {}
+        self.checked = {}
 
     @staticmethod
     def key(job):
@@ -156,6 +157,27 @@ class PlaybackAssets:
                         if len(self.states) <= 800:
                             break
             return dict(state, key=key)
+
+    def existing(self, job):
+        """Discover persisted previews without waiting behind another video's encode."""
+        key = self.key(job)
+        with self.lock:
+            if self.states.get(key, {}).get("ready"):
+                return True
+            if time.monotonic() < self.checked.get(key, 0):
+                return False
+            self.checked[key] = time.monotonic() + 60
+            if len(self.checked) > 1000:
+                self.checked.pop(next(iter(self.checked)))
+        try:
+            restored = self._restore(job)
+        except Exception:
+            return False
+        if restored:
+            with self.lock:
+                self.states[key] = dict(restored, ready=True, state="ready")
+            return True
+        return False
 
     def ready(self, job):
         with self.lock:

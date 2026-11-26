@@ -53,7 +53,7 @@ class WorkPlayback {
     });
   }
   base(job) {
-    return `/api/jobs/${job.id}/stream?w=${encodeURIComponent(this.scope())}`;
+    return `/api/jobs/${job.id}/video?w=${encodeURIComponent(this.scope())}`;
   }
   select(job, autoplay = false) {
     if (this.active?.id === job.id) {
@@ -143,8 +143,11 @@ class WorkPlayback {
     const token = this.token;
     this.stall = setTimeout(() => {
       if (token === this.token && this.player.readyState < 2) {
-        this.message("videoSlow");
-        this.error.hidden = false;
+        if (!this.active.alternate) this.fallback();
+        else {
+          this.message("videoSlow");
+          this.error.hidden = false;
+        }
       }
     }, 12000);
     if (play) this.play();
@@ -200,8 +203,14 @@ class WorkPlayback {
         this.poll = setTimeout(() => this.check(job, token, attempt + 1), 2000);
     } catch {
       // Original playback already started. Metadata failure must not hide it.
-      if (token === this.token && this.player.readyState < 2)
-        this.message("videoSlow");
+      if (token === this.token) {
+        if (this.player.readyState < 2) this.message("videoSlow");
+        if (attempt < 3)
+          this.poll = setTimeout(
+            () => this.check(job, token, attempt + 1),
+            2000,
+          );
+      }
     }
   }
   play() {
@@ -255,6 +264,7 @@ class WorkPlayback {
   }
   changeQuality() {
     if (!this.active) return;
+    this.active.alternate = false;
     if (this.quality.value === "original") this.source("original");
     else if (this.active.info?.ready)
       this.source("smooth", this.active.info.smooth_url);
@@ -265,10 +275,13 @@ class WorkPlayback {
   }
   fallback() {
     if (!this.active) return;
-    if (!this.active.direct) {
-      this.active.direct = true;
+    if (!this.active.alternate) {
+      this.active.alternate = true;
       const kind = this.active.kind === "smooth" ? "smooth" : "original";
-      this.source(kind, `/api/jobs/${this.active.id}/video?quality=${kind}`);
+      this.source(
+        kind,
+        `/api/jobs/${this.active.id}/stream?quality=${kind}&w=${encodeURIComponent(this.scope())}`,
+      );
       this.message("videoAlternate", true);
     } else {
       clearTimeout(this.stall);
@@ -278,7 +291,8 @@ class WorkPlayback {
   }
   retry() {
     if (!this.active) return;
-    this.active.direct = false;
+    this.active.alternate = false;
+    this.check(this.active, this.token);
     const kind =
       this.quality.value === "smooth" && this.active.info?.ready
         ? "smooth"

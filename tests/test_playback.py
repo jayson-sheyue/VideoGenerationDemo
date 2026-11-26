@@ -3,6 +3,7 @@ import json
 import struct
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -64,6 +65,18 @@ class RangeTests(unittest.TestCase):
 
 
 class DerivativeTests(unittest.TestCase):
+    def test_existing_cloud_preview_does_not_wait_for_the_encode_queue(self):
+        with tempfile.TemporaryDirectory() as root:
+            assets = PlaybackAssets(root)
+            gate = threading.Event()
+            blocker = assets.pool.submit(gate.wait, 5)
+            job = Job(id='existing', video_uri='gs://example/old.mp4')
+            with patch.object(assets, '_restore', return_value={'version': 'v1', 'key': assets.key(job), 'bytes': 100}):
+                self.assertTrue(assets.existing(job))
+                self.assertTrue(assets.status(job)['ready'])
+                self.assertNotIn(assets.key(job), assets.futures)
+            gate.set(); blocker.result(); assets.pool.shutdown()
+
     def test_actual_ffmpeg_keeps_audio_dimensions_duration_and_original(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / 'original.mp4'

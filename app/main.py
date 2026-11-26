@@ -925,6 +925,7 @@ async def playback_info(job_id: str):
     job = await job_store.get(job_id)
     if not job or job.status != JobStatus.completed:
         raise HTTPException(404, "Video not ready")
+    await asyncio.to_thread(playback_assets.existing, job)
     state = playback_assets.status(job)
     if state.get("ready") and not job.meta.get("playback_ready"):
         job.meta["playback_ready"] = True
@@ -934,8 +935,8 @@ async def playback_info(job_id: str):
     base = f"/api/jobs/{job.id}"
     return {"state": state.get("state", "queued"), "ready": bool(state.get("ready")),
             "preview_bytes": state.get("bytes"), "key": key,
-            "smooth_url": f"{base}/stream?quality=smooth&w={scope}&v={key}",
-            "original_url": f"{base}/stream?quality=original&w={scope}&v={key}",
+            "smooth_url": f"{base}/video?quality=smooth&w={scope}&v={key}",
+            "original_url": f"{base}/video?quality=original&w={scope}&v={key}",
             "direct_url": f"{base}/video",
             "poster_url": f"{base}/poster?w={scope}&v={key}" if state.get("ready") else None}
 
